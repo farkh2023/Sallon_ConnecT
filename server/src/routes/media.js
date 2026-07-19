@@ -2,7 +2,7 @@
 /* =============================================
    routes/media.js — Endpoints /api/media/*
 ============================================= */
-
+const realMediaRoutes = require('../media/media-routes');
 const express  = require('express');
 const fs       = require('fs');
 const path     = require('path');
@@ -10,7 +10,11 @@ const router   = express.Router();
 const registry = require('../services/media/mediaRegistry');
 
 const DATA_DIR = path.join(__dirname, '../../../../data');
-
+const realMediaRouter = realMediaRoutes.router || realMediaRoutes;
+const getRealMediaStatus =
+  typeof realMediaRoutes.getStatus === 'function'
+    ? realMediaRoutes.getStatus
+    : () => ({ providers: [] });
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(path.join(DATA_DIR, filename), 'utf8'));
 }
@@ -33,9 +37,18 @@ router.get('/services', (_req, res) => {
 
 /* GET /api/media/status */
 router.get('/status', (_req, res) => {
-  res.json(registry.getAllStatuses());
-});
+  const connectorStatuses = registry.getAllStatuses();
+  const realMediaStatus = getRealMediaStatus();
 
+  res.json({
+    ok: true,
+    connectors: connectorStatuses,
+    ...realMediaStatus,
+    providers: Array.isArray(realMediaStatus.providers)
+      ? realMediaStatus.providers
+      : [],
+  });
+});
 /* GET /api/media/playlists */
 router.get('/playlists', (_req, res) => {
   try {
@@ -65,5 +78,7 @@ router.post('/gallery/scan', (_req, res) => {
   if (result.error) return res.status(400).json(result);
   res.json(result);
 });
+
+router.use('/', realMediaRouter);
 
 module.exports = router;

@@ -115,3 +115,62 @@ Tests existants conservés (`tests/backend/media-real.test.js`) :
 - Samsung TV / SmartThings — pas d'intégration
 - Galaxy / Android — pas d'intégration
 - Transcoding FFmpeg — hors scope
+
+---
+
+# Phase 4.1 — Catalogue multimédia unifié
+
+## Architecture
+
+```
+server/src/media/
+├── providers/
+│   ├── local-pc-provider.js     wraps media-indexer, source: 'local_pc'
+│   └── galaxy-sync-provider.js  stub, connected: false
+├── media-catalog.js             agrège les providers
+└── media-routes.js              +GET /catalog, /catalog/:source, POST /catalog/rescan
+```
+
+## Routes ajoutées
+
+| Méthode | Route | Description |
+|---|---|---|
+| `GET` | `/api/media/catalog` | Tous les items de tous les providers |
+| `GET` | `/api/media/catalog/:source` | Items d'un provider précis (404 si inconnu) |
+| `POST` | `/api/media/catalog/rescan` | Rescan tous les providers + retourne le catalogue |
+
+`GET /api/media/status` inclut désormais un tableau `providers` avec le statut de chaque provider.
+
+## DTO public `MediaItem` (catalog)
+
+Champs garantis : `id`, `type`, `title`, `extension`, `mimeType`, `sizeBytes`, `streamUrl`, `thumbnailUrl`, `source`.
+
+Champs absents : `_absolutePath`, chemins absolus système.
+
+## Contraintes de sécurité
+
+- Tout accès fichier passe par `validateMediaPath` → `realpathSync.native` (Phase 4.0 inchangée).
+- Le catalogue ne lit aucun fichier : il expose uniquement les métadonnées publiques issues de l'indexeur.
+- Le streaming s'effectue via les routes existantes `/api/media/stream/:id` protégées par `resolveMedia`.
+
+## Limitation Galaxy Sync (stub)
+
+`galaxy_sync` retourne toujours `[]` items et `connected: false`. Les futurs items Galaxy devront utiliser un préfixe d'ID distinct de `media_` (ex : `galaxy_`) pour éviter les collisions avec les IDs locaux.
+
+## Tests (Phase 4.1)
+
+Fichier : `tests/backend/media-catalog-phase41.test.js` (11 tests)
+
+| Test | Ce qu'il vérifie |
+|---|---|
+| GET /catalog retourne tous les items | Agrégation multi-providers |
+| Items avec `source`, sans `_absolutePath` | Pas de fuite de champ interne |
+| Aucun chemin absolu dans la réponse | Isolation filesystem |
+| GET /catalog/local_pc | Items local uniquement |
+| Champs publics corrects | id/streamUrl/thumbnailUrl/mimeType/source |
+| GET /catalog/galaxy_sync | Stub vide, connected: false |
+| GET /catalog/unknown | 404 |
+| POST /catalog/rescan retourne le catalogue | Rescan complet |
+| POST /catalog/rescan détecte un nouveau fichier | Index mis à jour |
+| GET /status inclut providers | local_pc + galaxy_sync dans le statut |
+| Streaming via streamUrl du catalogue | Chaîne sécurité Phase 4.0 intacte |

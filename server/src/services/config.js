@@ -22,6 +22,23 @@ module.exports = {
     },
   },
 
+  /* Phase 4.0 — Indexeur média réel (fichiers locaux) */
+  realMedia: {
+    enabled:           process.env.MEDIA_REAL_ENABLED         === 'true',
+    videoRoot:         process.env.MEDIA_ROOT                 || '',
+    photoRoot:         process.env.MEDIA_PHOTOS_ROOT           || '',
+    allowedExtensions: process.env.MEDIA_ALLOWED_EXTENSIONS    || '.mp4,.mkv,.webm,.mov,.jpg,.jpeg,.png,.gif,.webp',
+    publicBaseUrl:     process.env.MEDIA_PUBLIC_BASE_URL       || '',
+    rangeStreaming:    process.env.MEDIA_STREAM_RANGE_ENABLED  === 'true',
+    thumbnails:        process.env.MEDIA_THUMBNAILS_ENABLED    !== 'false',
+  },
+
+  tv: {
+    castEnabled:    process.env.TV_CAST_ENABLED    === 'true',
+    samsungEnabled: process.env.TV_SAMSUNG_ENABLED  === 'true',
+    playbackMode:   process.env.TV_PLAYBACK_MODE    || 'stub',
+  },
+
   adb: {
     enabled:        process.env.ADB_ENABLED         === 'true',
     path:           process.env.ADB_PATH            || '',
